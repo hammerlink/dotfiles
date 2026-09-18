@@ -14,7 +14,7 @@
         "hammerllm-active": {
           "name": "Local",
           "limit": {
-            "context": 262144,
+            "context": 150000,
             "output": 8192,
           },
         },

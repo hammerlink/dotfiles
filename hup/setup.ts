@@ -1,5 +1,12 @@
 import { join } from "@std/path";
-import { $, capture, HOME, type PackageDef, REPO_ROOT } from "./core.ts";
+import {
+  $,
+  capture,
+  HOME,
+  isNonInteractive,
+  type PackageDef,
+  REPO_ROOT,
+} from "./core.ts";
 
 const GIT_EMAIL = "hendrik.hamerlinck@hammernet.be";
 const GIT_NAME = "Hendrik Hamerlinck";
@@ -88,10 +95,13 @@ export const setups: Extract<PackageDef, { kind: "package" }>[] = [
             return;
           }
         } else {
-          const ok = await $.confirm({
-            message: `already exists: ${dest} — delete and relink?`,
-            default: false,
-          });
+          let ok = true;
+          if (!isNonInteractive()) {
+            ok = await $.confirm({
+              message: `already exists: ${dest} — delete and relink?`,
+              default: false,
+            });
+          }
           if (!ok) return;
           await Deno.remove(dest, { recursive: true });
         }

@@ -5,5 +5,13 @@
   "imports": {
     "@david/dax": "jsr:@david/dax@^0.48.3",
     "@std/path": "jsr:@std/path@^1.1.5"
+  },
+  "test": {
+    "include": ["test/"],
+    "sanitizeOps": false,
+    "sanitizeResources": false
+  },
+  "tasks": {
+    "test:docker": "deno test --allow-run test/docker_test.ts"
   }
 }

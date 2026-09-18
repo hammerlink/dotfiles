@@ -7,6 +7,16 @@ export const DOTFILES_CONFIG = join(REPO_ROOT, ".config");
 
 export const extraPaths: string[] = [join(HOME, ".cargo", "bin")];
 
+let NON_INTERACTIVE = false;
+
+export function setNonInteractive(value: boolean): void {
+  NON_INTERACTIVE = value;
+}
+
+export function isNonInteractive(): boolean {
+  return NON_INTERACTIVE;
+}
+
 export const $ = build$({
   commandBuilder: (builder) =>
     builder.env("PATH", [...extraPaths, Deno.env.get("PATH") ?? ""].join(":")),
@@ -126,10 +136,13 @@ export async function ensureSymlink(
     return true;
   }
   if (state === "exists") {
-    const ok = await $.confirm({
-      message: `already exists: ${dest} — delete and relink?`,
-      default: false,
-    });
+    let ok = true;
+    if (!NON_INTERACTIVE) {
+      ok = await $.confirm({
+        message: `already exists: ${dest} — delete and relink?`,
+        default: false,
+      });
+    }
     if (!ok) {
       console.log(`skipped: ${label}`);
       return false;
@@ -145,6 +158,9 @@ export async function multiSelectNames(
   message: string,
   options: { name: string; selected?: boolean }[],
 ): Promise<Set<string>> {
+  if (NON_INTERACTIVE) {
+    return new Set(options.map((o) => o.name));
+  }
   const picked = (await $.multiSelect({
     message,
     options: options.map((o) => ({

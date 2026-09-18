@@ -7,7 +7,7 @@ FROM debian:stable AS base
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -q \
  && apt-get install -y -q --no-install-recommends \
-      curl ca-certificates sudo tar xz-utils git \
+      curl ca-certificates sudo tar xz-utils unzip git \
  && rm -rf /var/lib/apt/lists/*
 # root has passwordless sudo so hup's `sudo ...` calls work unattended.
 RUN printf 'root ALL=(ALL:ALL) NOPASSWD:ALL\n' >/etc/sudoers.d/root-nopasswd \

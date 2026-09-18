@@ -166,9 +166,18 @@ const nvim: PackageDef = {
   name: "nvim",
   check: async (): Promise<CheckResult> => {
     if (!(await which("nvim"))) return { upToDate: false };
-    const out = await $`nvim --version`.text().catch(() => "");
-    const installed = out.match(/^NVIM (v[\d.]+)/m)?.[1] ?? "";
-    if (!installed) return { upToDate: false };
+    const out = await $`nvim --version`.noThrow().stdout("null")
+      .stderr("null").text()
+      .catch(() => "");
+    let installed = out.match(/^NVIM (v[\d.]+)/m)?.[1] ?? "";
+    if (!installed) {
+      try {
+        await Deno.lstat(NVIM_PATH);
+        installed = (await getNvimRelease()).tag_name;
+      } catch {
+        return { upToDate: false };
+      }
+    }
     const latest = (await getNvimRelease()).tag_name;
     return {
       upToDate: stripV(installed) === stripV(latest),

@@ -8,8 +8,10 @@ import {
   DOTFILES_CONFIG,
   ensureSymlink,
   HOME,
+  isNonInteractive,
   multiSelectNames,
   type PackageDef,
+  setNonInteractive,
   topoSort,
   which,
 } from "./core.ts";
@@ -38,6 +40,8 @@ Usage:
   hup config list     List packages and their state
   hup setup           Interactively select + apply machine setup tasks
   hup setup list      List setup tasks and their state
+  hup --yes, -y       Non-interactive: never prompt (seed all-enabled if no config)
+  hup --disable <name>   Exclude a package/setup for this run (repeatable; alias --skip)
   hup --help, -h      Show this help
 
 Config: ${CONFIG_PATH}`);
@@ -129,9 +133,13 @@ async function runPkg(p: PackageDef): Promise<void> {
   await p.ensure();
 }
 
-async function runConfigs(config: Config): Promise<void> {
+async function runConfigs(
+  config: Config,
+  skip?: Set<string>,
+): Promise<void> {
   for (const c of configs) {
     if (!pkgEnabled(config, c.name)) continue;
+    if (skip?.has(c.name)) continue;
     const dir = c.dir ?? c.name;
     const ok = await ensureSymlink(
       join(DOTFILES_CONFIG, dir),
@@ -255,6 +263,49 @@ if (args.includes("--help") || args.includes("-h")) {
   Deno.exit(0);
 }
 
+// Global non-interactive flags, parsed before any prompt could run.
+const disabled = new Set<string>();
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "-y" || args[i] === "--yes") setNonInteractive(true);
+  if (args[i] === "--disable" || args[i] === "--skip") {
+    const next = args[i + 1];
+    if (!next) {
+      console.error(`${args[i]} requires a name`);
+      Deno.exit(1);
+    }
+    disabled.add(next);
+    i++;
+  }
+}
+
+function applyDisabled(): void {
+  if (disabled.size === 0) return;
+  for (const n of disabled) {
+    if (!packages.some((p) => p.name === n) && !setups.some((s) => s.name === n)) {
+      console.warn(`warning: --disable target not found: ${n}`);
+    }
+  }
+}
+
+function seedConfig(config: Config): void {
+  config.packages ??= {};
+  config.setup ??= {};
+  for (const p of packages) {
+    const entry: PkgConfig = config.packages[p.name] ?? {};
+    entry.enabled = !disabled.has(p.name);
+    config.packages[p.name] = entry;
+  }
+  for (const c of configs) {
+    const entry: PkgConfig = config.packages[c.name] ?? {};
+    entry.enabled = !disabled.has(c.name);
+    if (entry.linked === undefined) entry.linked = false;
+    config.packages[c.name] = entry;
+  }
+  for (const s of setups) {
+    config.setup[s.name] = !disabled.has(s.name);
+  }
+}
+
 const [cmd, sub] = args;
 
 if (cmd === "list") {
@@ -274,7 +325,14 @@ if (cmd === "config") {
     listPackages(await loadConfig());
     Deno.exit(0);
   }
-  await interactiveConfig(await loadConfig());
+  applyDisabled();
+  const config = await loadConfig();
+  if (isNonInteractive()) {
+    seedConfig(config);
+    await saveConfig(config);
+  } else {
+    await interactiveConfig(config);
+  }
   Deno.exit(0);
 }
 
@@ -284,7 +342,18 @@ if (cmd === "setup") {
     Deno.exit(0);
   }
   const config = await loadConfig();
-  const selected = await interactiveSetup(config);
+  applyDisabled();
+  let selected: Set<string>;
+  if (isNonInteractive()) {
+    seedConfig(config);
+    await saveConfig(config);
+    selected = new Set(
+      setups.filter((s) => config.setup?.[s.name] && !disabled.has(s.name))
+        .map((s) => s.name),
+    );
+  } else {
+    selected = await interactiveSetup(config);
+  }
   for (const s of topoSort(setups.filter((s) => selected.has(s.name)))) {
     await runSetup(s);
   }
@@ -300,6 +369,8 @@ for (const arg of args) {
     afterFlag = true;
     continue;
   }
+  if (arg === "-y" || arg === "--yes") continue;
+  if (arg === "--disable" || arg === "--skip") continue;
   if (arg.startsWith("-")) {
     console.error(`Unknown option: ${arg}`);
     Deno.exit(1);
@@ -313,10 +384,14 @@ if (afterFlag && positional.length === 0) {
 
 if (positional.length > 0) {
   const config = await loadConfig();
-  for (const p of topoSort(resolvePackages(positional))) {
+  applyDisabled();
+  const selected = resolvePackages(positional).filter((p) =>
+    !disabled.has(p.name)
+  );
+  for (const p of topoSort(selected)) {
     await runPkg(p);
   }
-  await runConfigs(config);
+  await runConfigs(config, disabled);
   if (Object.keys(config.packages ?? {}).length) await saveConfig(config);
   console.log("\nDone.");
   Deno.exit(0);
@@ -325,12 +400,25 @@ if (positional.length > 0) {
 // default: fresh-machine detection
 const config = await loadConfig();
 const hasPackages = Object.keys(config.packages ?? {}).length > 0;
+applyDisabled();
 if (!(await configExists()) || !hasPackages) {
   console.log("No config found, setting up...\n");
-  const setupSel = await interactiveSetup(config);
-  await interactiveConfig(config);
-  for (const s of topoSort(setups.filter((s) => setupSel.has(s.name)))) {
-    await runSetup(s);
+  if (isNonInteractive()) {
+    seedConfig(config);
+    await saveConfig(config);
+    const setupSel = new Set(
+      setups.filter((s) => config.setup?.[s.name] && !disabled.has(s.name))
+        .map((s) => s.name),
+    );
+    for (const s of topoSort(setups.filter((s) => setupSel.has(s.name)))) {
+      await runSetup(s);
+    }
+  } else {
+    const setupSel = await interactiveSetup(config);
+    await interactiveConfig(config);
+    for (const s of topoSort(setups.filter((s) => setupSel.has(s.name)))) {
+      await runSetup(s);
+    }
   }
 } else {
   const knownNames = new Set([
@@ -351,7 +439,9 @@ if (!(await configExists()) || !hasPackages) {
   }
 }
 
-const enabled = packages.filter((p) => pkgEnabled(config, p.name));
+const enabled = packages.filter((p) =>
+  pkgEnabled(config, p.name) && !disabled.has(p.name)
+);
 if (enabled.length === 0) {
   console.log('No packages enabled. Run "hup config" to enable some.');
   Deno.exit(0);
@@ -363,6 +453,6 @@ for (const p of topoSort(enabled)) {
 for (const a of topoSort(actions)) {
   await runAction(a);
 }
-await runConfigs(config);
+await runConfigs(config, disabled);
 await saveConfig(config);
 console.log("\nDone.");
