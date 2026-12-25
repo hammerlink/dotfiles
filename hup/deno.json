@@ -2,16 +2,23 @@
   "name": "hup",
   "version": "0.1.0",
   "exports": "./mod.ts",
+  "tasks": {
+    "test:quick": {
+      "description": "Logic tests, without Docker",
+      "command": "deno test --allow-all --parallel tests/quick"
+    },
+    "test": {
+      "description": "Full install in fresh Docker containers (Ubuntu 24.04, Arch)",
+      "command": "deno test --allow-all --parallel --ignore=tests/quick,tests/ubuntu_22_test.ts"
+    },
+    "test:all": {
+      "description": "Same as test, plus Ubuntu 22.04",
+      "command": "deno test --allow-all --parallel --ignore=tests/quick"
+    }
+  },
+  "lint": { "rules": { "exclude": ["no-import-prefix"] } },
   "imports": {
     "@david/dax": "jsr:@david/dax@^0.48.3",
     "@std/path": "jsr:@std/path@^1.1.5"
-  },
-  "test": {
-    "include": ["test/"],
-    "sanitizeOps": false,
-    "sanitizeResources": false
-  },
-  "tasks": {
-    "test:docker": "deno test --allow-run test/docker_test.ts"
   }
 }

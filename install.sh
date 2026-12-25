@@ -8,16 +8,21 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+PATH="$HOME/.deno/bin:$PATH"
+export PATH
+
 if ! command -v deno >/dev/null 2>&1; then
-  if [ -x "$HOME/.deno/bin/deno" ]; then
-    PATH="$HOME/.deno/bin:$PATH"
-    export PATH
-  else
-    echo "==> Installing Deno"
-    curl -fsSL https://deno.land/install.sh | sh
-    PATH="$HOME/.deno/bin:$PATH"
-    export PATH
+  if ! command -v unzip >/dev/null 2>&1; then
+    echo "==> Installing unzip (needed by the Deno installer)"
+    if command -v pacman >/dev/null 2>&1; then
+      sudo pacman -S --needed --noconfirm unzip
+    else
+      sudo apt-get update -q
+      sudo apt-get install -y unzip
+    fi
   fi
+  echo "==> Installing Deno"
+  curl -fsSL https://deno.land/install.sh | sh
 fi
 
 if command -v hup >/dev/null 2>&1; then
@@ -27,5 +32,6 @@ else
   deno install -g -n hup --allow-all \
     --config "$SCRIPT_DIR/hup/deno.json" \
     "$SCRIPT_DIR/hup/mod.ts"
-  exec hup
 fi
+
+exec hup "$@"

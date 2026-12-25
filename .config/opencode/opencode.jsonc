@@ -2,23 +2,4 @@
   "$schema": "https://opencode.ai/config.json",
   "lsp": true,
   "plugin": [],
-  "provider": {
-    "hammerllm": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "HammerLLM",
-      "options": {
-        "baseURL": "https://tower.hammernet:8080/v1",
-        "apiKey": "",
-      },
-      "models": {
-        "hammerllm-active": {
-          "name": "Local",
-          "limit": {
-            "context": 150000,
-            "output": 8192,
-          },
-        },
-      },
-    },
-  },
 }

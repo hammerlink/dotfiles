@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c --arg rx '(^|[^\\w.-])git(\\s+(-C\\s+(\"[^\"]*\"|'\"'\"'[^'\"'\"']*'\"'\"'|\\S+)|-c\\s+(\"[^\"]*\"|'\"'\"'[^'\"'\"']*'\"'\"'|\\S+)|--(git-dir|work-tree|namespace)\\s+(\"[^\"]*\"|'\"'\"'[^'\"'\"']*'\"'\"'|\\S+)|-[A-Za-z-]\\S*))*\\s+(subtree\\s+push|push|send-pack)($|[^\\w-])' --arg reason 'The user does not allow Claude to push, in any project. Give them the command to run instead.' 'select((.tool_input.command // \"\") | test($rx)) | {hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"deny\", permissionDecisionReason: $reason}}'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
