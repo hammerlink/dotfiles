@@ -3,6 +3,43 @@ import { $, capture, HOME, type PackageDef, REPO_ROOT } from "./core.ts";
 
 const GIT_EMAIL = "hendrik.hamerlinck@hammernet.be";
 const GIT_NAME = "Hendrik Hamerlinck";
+const GITHUB_USER = "hammerlink";
+
+const SSH_DIR = join(HOME, ".ssh");
+const AUTHORIZED_KEYS = join(SSH_DIR, "authorized_keys");
+
+async function readAuthorizedKeys(): Promise<string> {
+  try {
+    return await Deno.readTextFile(AUTHORIZED_KEYS);
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return "";
+    throw e;
+  }
+}
+
+async function missingGithubKeys(): Promise<string[]> {
+  const res = await fetch(`https://github.com/${GITHUB_USER}.keys`);
+  if (!res.ok) throw new Error(`fetching GitHub keys failed: ${res.status}`);
+  const keys = (await res.text()).split("\n").map((l) => l.trim()).filter(
+    Boolean,
+  );
+  if (!keys.length) throw new Error(`no public keys for ${GITHUB_USER}`);
+  const present = new Set(
+    (await readAuthorizedKeys()).split("\n")
+      .filter((l) => !l.trim().startsWith("#"))
+      .flatMap((l) => l.trim().split(/\s+/)),
+  );
+  return keys.filter((k) => !present.has(k.split(/\s+/)[1]));
+}
+
+async function sshdInstalled(): Promise<boolean> {
+  try {
+    await Deno.stat("/usr/sbin/sshd");
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const setups: Extract<PackageDef, { kind: "package" }>[] = [
   {
@@ -126,6 +163,36 @@ export const setups: Extract<PackageDef, { kind: "package" }>[] = [
       console.log("==> Installing TLS certificate");
       await $`sudo cp ${certSrc} ${certDest}`;
       await $`sudo update-ca-certificates`;
+    },
+  },
+  {
+    kind: "package",
+    name: "github-ssh-keys",
+    check: async () => ({
+      upToDate: (await missingGithubKeys()).length === 0 &&
+        await sshdInstalled(),
+    }),
+    ensure: async () => {
+      const missing = await missingGithubKeys();
+      if (missing.length) {
+        const existing = await readAuthorizedKeys();
+        const sep = existing && !existing.endsWith("\n") ? "\n" : "";
+        await Deno.mkdir(SSH_DIR, { recursive: true, mode: 0o700 });
+        await Deno.writeTextFile(
+          AUTHORIZED_KEYS,
+          sep + missing.map((k) => `${k} github:${GITHUB_USER}\n`).join(""),
+          { append: true, mode: 0o600 },
+        );
+        // sshd ignores authorized_keys when permissions are too open
+        await Deno.chmod(SSH_DIR, 0o700);
+        await Deno.chmod(AUTHORIZED_KEYS, 0o600);
+        console.log(`added ${missing.length} key(s) to ${AUTHORIZED_KEYS}`);
+      }
+      if (!(await sshdInstalled())) {
+        console.warn(
+          "warning: no SSH server found, run: sudo apt-get install openssh-server",
+        );
+      }
     },
   },
 ];

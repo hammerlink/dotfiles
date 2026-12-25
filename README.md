@@ -46,7 +46,9 @@ Packages declare `dependsOn` (e.g. `rg` needs `cargo-binstall`, which needs
 ## Setup tasks
 
 Global machine wiring, applied via `hup setup`: `git-config`, `default-shell`,
-`agent-skills`, `hammercert` (local home CA certificate).
+`agent-skills`, `hammercert` (local home CA certificate), `github-ssh-keys`
+(adds the public keys from `github.com/hammerlink.keys` to
+`~/.ssh/authorized_keys` for remote login).
 
 ## Structure
 
