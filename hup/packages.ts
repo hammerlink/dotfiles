@@ -131,8 +131,8 @@ const nvim: Item = {
       async (dir) => {
         await $`rm -rf ${NVIM_DIR}`;
         await $`mkdir -p ${NVIM_DIR} ${NVIM_BIN}`;
-        // `env` skips dax's own cp, which has no -a
-        await $`env cp -a ${join(dir, name)}/. ${NVIM_DIR}`;
+        // the full path skips dax's own cp, which has no -a
+        await $`/usr/bin/cp -a ${join(dir, name)}/. ${NVIM_DIR}`;
         await $`ln -sfn ${join(NVIM_DIR, "bin", "nvim")} ${
           join(NVIM_BIN, "nvim")
         }`;
