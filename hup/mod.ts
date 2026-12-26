@@ -31,6 +31,7 @@ import { profileItems, profiles } from "./profiles.ts";
 import { pullAndRestart, resetToRemote } from "./pull.ts";
 import { runItems } from "./run.ts";
 import { setups } from "./setup.ts";
+import { system } from "./system.ts";
 
 const HELP = `hup — hammer update
 Keep your desired packages and machine setup in sync on this machine.
@@ -57,7 +58,14 @@ function fail(message: string): never {
 }
 
 async function loadItems(): Promise<Item[]> {
-  const items = [...packages, ...crates, ...desktop, ...claude, ...setups];
+  const items = [
+    ...system,
+    ...packages,
+    ...crates,
+    ...desktop,
+    ...claude,
+    ...setups,
+  ];
   const extra: Item[] = [];
   for (const item of await loadPrivate()) {
     const taken = [...items, ...extra, ...profiles].some((i) =>

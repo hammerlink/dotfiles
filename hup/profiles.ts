@@ -18,8 +18,9 @@ function hasDesktop(): boolean {
 export const profiles: Profile[] = [
   {
     name: "terminal",
-    description: "shell and command line tools",
+    description: "system updates, shell and command line tools",
     items: [
+      "system-upgrade",
       "fish",
       "default-shell",
       "atuin",

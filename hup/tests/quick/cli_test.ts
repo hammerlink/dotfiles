@@ -1,6 +1,6 @@
 import { join } from "@std/path";
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@^1";
-import { REPO_ROOT } from "../../core.ts";
+import { exists, REPO_ROOT } from "../../core.ts";
 
 const PRIVATE = `
 import { join } from "@std/path";
@@ -288,6 +288,35 @@ Deno.test("--yes on a new device leaves ai and remote off", () =>
       ["terminal", "languages", "ide"],
     );
     assertEquals([config.enabled, config.disabled], [[], []]);
+  }));
+
+Deno.test("system-upgrade lists updates and never upgrades unasked", () =>
+  sandbox(async ({ hup, dir }) => {
+    const bin = join(dir, "home", ".local", "bin");
+    const log = join(dir, "sudo.log");
+    const stub = (name: string, script: string) =>
+      Deno.writeTextFile(join(bin, name), `#!/bin/sh\n${script}\n`, {
+        mode: 0o755,
+      });
+    await stub("sudo", `echo "$@" >> ${log}`);
+    await stub("fakeroot", "exit 1");
+    await stub("checkupdates", "echo 'linux 7.3-1 -> 7.4-1'");
+
+    const unasked = await hup("install", "system-upgrade");
+    assertEquals(unasked.code, 0, unasked.output);
+    assertStringIncludes(unasked.output, "linux  7.3-1 -> 7.4-1");
+    assertStringIncludes(unasked.output, "skipped: cannot ask");
+    assert(!(await exists(log)));
+
+    assertEquals((await hup("install", "system-upgrade", "--yes")).code, 0);
+    assertEquals(await Deno.readTextFile(log), "pacman -Syu --noconfirm\n");
+
+    await stub("checkupdates", "exit 2");
+    const none = await hup("install", "system-upgrade");
+    assertStringIncludes(none.output, "skip: system-upgrade is up to date");
+
+    await stub("checkupdates", "exit 1");
+    assertEquals((await hup("install", "system-upgrade")).code, 1);
   }));
 
 Deno.test("hup install takes a profile", () =>

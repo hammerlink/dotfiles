@@ -13,6 +13,16 @@ import { desktop } from "../../desktop.ts";
 import { packages } from "../../packages.ts";
 import { profiles } from "../../profiles.ts";
 import { setups } from "../../setup.ts";
+import { system } from "../../system.ts";
+
+const allItems = [
+  ...system,
+  ...packages,
+  ...crates,
+  ...desktop,
+  ...claude,
+  ...setups,
+];
 
 async function load(content: unknown) {
   const path = await Deno.makeTempFile();
@@ -104,8 +114,7 @@ Deno.test("ai and remote are never preselected", () => {
 });
 
 Deno.test("profiles only name items that exist, with unique names", () => {
-  const names = [...packages, ...crates, ...desktop, ...claude, ...setups]
-    .map((i) => i.name);
+  const names = allItems.map((i) => i.name);
   assertEquals(
     profiles.flatMap((p) => p.items).filter((n) => !names.includes(n)),
     [],
@@ -115,17 +124,15 @@ Deno.test("profiles only name items that exist, with unique names", () => {
 });
 
 Deno.test("every item has a description", () => {
-  const items = [...packages, ...crates, ...desktop, ...claude, ...setups];
-  assertEquals(items.filter((i) => !i.description).map((i) => i.name), []);
+  assertEquals(allItems.filter((i) => !i.description).map((i) => i.name), []);
 });
 
 Deno.test("items only needed by others cannot be selected", () => {
-  const items = [...packages, ...crates, ...desktop, ...claude, ...setups];
-  assertEquals(helpers(items).map((i) => i.name), [
+  assertEquals(helpers(allItems).map((i) => i.name), [
     "cargo-binstall",
     "cargo-install-update",
   ]);
-  const names = selectable(items).map((i) => i.name);
+  const names = selectable(allItems).map((i) => i.name);
   assertEquals(names.includes("cargo-binstall"), false);
   assertEquals(names.includes("fnm"), true);
 });

@@ -48,14 +48,19 @@ rewritten history block it, `hup reset` sets those aside.
 
 Each machine picks what it is for; everything can still be changed per item.
 
-| Profile     | Items                                                                  | Preselected         |
-| ----------- | ---------------------------------------------------------------------- | ------------------- |
-| `terminal`  | `fish`, `default-shell`, `atuin`, `zellij`, `rg`, `just`, `git-config` | yes                 |
-| `languages` | `rust`, `deno`, `fnm`, `node`, `cargo-tools`                           | yes                 |
-| `ide`       | `system-packages`, `nvim`, `rg`, `fd`, `clipboard`, `fnm`, `node`      | yes                 |
-| `desktop`   | `alacritty`, `nerd-font` (FiraCode), `default-terminal`                | only with a desktop |
-| `ai`        | `opencode`, `agent-skills`, `claude-settings`                          | no                  |
-| `remote`    | `sshd`, `github-ssh-keys`, `ssh-passwords`                             | no                  |
+| Profile     | Items                                                                                    | Preselected         |
+| ----------- | ---------------------------------------------------------------------------------------- | ------------------- |
+| `terminal`  | `system-upgrade`, `fish`, `default-shell`, `atuin`, `zellij`, `rg`, `just`, `git-config` | yes                 |
+| `languages` | `rust`, `deno`, `fnm`, `node`, `cargo-tools`                                             | yes                 |
+| `ide`       | `system-packages`, `nvim`, `rg`, `fd`, `clipboard`, `fnm`, `node`                        | yes                 |
+| `desktop`   | `alacritty`, `nerd-font` (FiraCode), `default-terminal`                                  | only with a desktop |
+| `ai`        | `opencode`, `agent-skills`, `claude-settings`                                            | no                  |
+| `remote`    | `sshd`, `github-ssh-keys`, `ssh-passwords`                                               | no                  |
+
+`system-upgrade` refreshes `apt` or `pacman`, lists every package that would
+change and asks before upgrading; `--yes` upgrades without asking. It never
+removes packages on Ubuntu. On Arch it installs `pacman-contrib` to look for
+updates safely. Turn it off with `hup disable system-upgrade`.
 
 `claude-settings` stops Claude Code from pushing with Git. It adds
 `.config/claude/settings.json` to the settings a machine already has, instead of
@@ -104,6 +109,16 @@ full `install.sh --yes` of the working tree in fresh containers, checks that
 every tool, config and setup task works, then installs again to confirm nothing
 changes. Only needs Docker; nothing is cached between runs.
 
+To look around in a fresh install yourself, for example to try nvim:
+
+```sh
+deno task try          # Ubuntu 24.04
+deno task try --arch   # Arch
+```
+
+This installs the working tree with the default profiles and logs in with fish.
+`~/samples` has small projects to open. The container is deleted on exit.
+
 ## Structure
 
 ```
@@ -124,6 +139,7 @@ hup/                # the hup CLI
   claude.ts         # adds shared settings for Claude Code
   desktop.ts        # Alacritty, its font and the default terminal
   setup.ts          # machine setup tasks
+  system.ts         # apt or pacman upgrades
   tests/            # Docker install tests, one file per distro
     quick/          # logic tests without Docker
 install.sh          # bootstrap: deno + hup, then runs hup
