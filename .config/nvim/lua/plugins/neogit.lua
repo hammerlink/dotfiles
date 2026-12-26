@@ -7,7 +7,13 @@ return {
     },
     cmd = "Neogit",
     config = function()
-      -- Configure notify to avoid background warning
+      -- keeps which-key off <C-c>: on Neovim 0.13 it cancels <C-c><C-c>
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = { "gitcommit", "gitrebase" },
+        callback = function(ev)
+          vim.keymap.set("n", "<C-c>", "<C-c>", { buffer = ev.buf })
+        end,
+      })
 
       require("neogit").setup({
         commit_order = "",
