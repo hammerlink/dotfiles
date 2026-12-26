@@ -1,5 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "lsp": true,
-  "plugin": [],
+  "plugins": [],
+  "permissions": [
+    // v2 allows paths outside the project by default
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+  ],
 }

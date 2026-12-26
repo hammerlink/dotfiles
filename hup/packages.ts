@@ -159,15 +159,12 @@ const opencode: Item = {
     return { upToDate: plugins.code === 0, installed: release.installed };
   },
   ensure: async () => {
-    if (await which("opencode")) {
-      await $`opencode upgrade`;
-    } else {
-      await runScript(
-        "https://opencode.ai/install",
-        ["-s", "--", "--no-modify-path"],
-        "bash",
-      );
-    }
+    // `opencode upgrade` never crosses a major version
+    await runScript(
+      "https://opencode.ai/install",
+      ["-s", "--", "--no-modify-path"],
+      "bash",
+    );
     await npm("install");
   },
 };
