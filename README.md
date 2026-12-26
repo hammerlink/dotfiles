@@ -52,7 +52,7 @@ Each machine picks what it is for; everything can still be changed per item.
 | ----------- | ---------------------------------------------------------------------------------------- | ------------------- |
 | `terminal`  | `system-upgrade`, `fish`, `default-shell`, `atuin`, `zellij`, `rg`, `just`, `git-config` | yes                 |
 | `languages` | `rust`, `deno`, `fnm`, `node`, `cargo-tools`                                             | yes                 |
-| `ide`       | `system-packages`, `nvim`, `rg`, `fd`, `clipboard`, `fnm`, `node`                        | yes                 |
+| `ide`       | `system-packages`, `nvim`, `tree-sitter`, `rg`, `fd`, `clipboard`, `fnm`, `node`         | yes                 |
 | `desktop`   | `alacritty`, `nerd-font` (FiraCode), `default-terminal`                                  | only with a desktop |
 | `ai`        | `opencode`, `agent-skills`, `claude-settings`                                            | no                  |
 | `remote`    | `sshd`, `github-ssh-keys`, `ssh-passwords`                                               | no                  |

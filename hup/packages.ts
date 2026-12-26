@@ -60,12 +60,16 @@ const fish: Item = {
 
 const rust: Item = {
   name: "rust",
-  description: "Rust, through rustup",
+  description: "Rust and rust-analyzer, through rustup",
   dependsOn: ["system-packages"],
   check: async () => {
     if (!(await which("cargo"))) return { upToDate: false };
     // a distro's own Rust is updated by the distro
     if (!(await which("rustup"))) return { upToDate: true };
+    // without the component, rustup's rust-analyzer command exists but fails
+    if (!(await capture("rust-analyzer", ["--version"]))) {
+      return { upToDate: false };
+    }
     const out = await capture("rustup", ["check"]);
     if (/update available/i.test(out)) return { upToDate: false };
     if (!/up to date/i.test(out)) throw new Error("rustup check failed");
@@ -74,6 +78,7 @@ const rust: Item = {
   ensure: async () => {
     if (await which("cargo")) await $`rustup update`;
     else await runScript("https://sh.rustup.rs", ["-s", "--", "-y"]);
+    await $`rustup component add rust-analyzer`;
   },
 };
 

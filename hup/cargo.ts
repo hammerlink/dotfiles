@@ -49,6 +49,11 @@ const RELEASES: Record<
     repo: "Schniz/fnm",
     asset: () => ARCH === "aarch64" ? "fnm-arm64.zip" : "fnm-linux.zip",
   },
+  "tree-sitter-cli": {
+    repo: "tree-sitter/tree-sitter",
+    asset: () =>
+      `tree-sitter-cli-linux-${ARCH === "aarch64" ? "arm64" : "x64"}.zip`,
+  },
   just: {
     repo: "casey/just",
     asset: (v) => `just-${v}-${ARCH}-unknown-linux-musl.tar.gz`,
@@ -168,6 +173,10 @@ export const crates: Item[] = [
   release("fd", "fast file search", {}, "fd-find"),
   release("zellij", "terminal tabs and panes", { config: "zellij" }),
   release("just", "runs project commands"),
+  // LazyVim's own install of it fails on the first start
+  release("tree-sitter", "builds nvim's syntax parsers", {
+    dependsOn: ["system-packages"],
+  }, "tree-sitter-cli"),
   // its release is a zip file
   release("fnm", "installs and switches Node versions", {
     dependsOn: ["system-packages"],

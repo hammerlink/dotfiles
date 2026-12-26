@@ -40,7 +40,16 @@ export const profiles: Profile[] = [
   {
     name: "ide",
     description: "nvim and what its plugins need",
-    items: ["system-packages", "nvim", "rg", "fd", "clipboard", "fnm", "node"],
+    items: [
+      "system-packages",
+      "nvim",
+      "tree-sitter",
+      "rg",
+      "fd",
+      "clipboard",
+      "fnm",
+      "node",
+    ],
     preselected: () => true,
   },
   {

@@ -19,6 +19,7 @@ const COMMANDS = [
   "unzip -v",
   "cargo --version",
   "rustc --version",
+  "rust-analyzer --version",
   "cargo-binstall -V",
   "cargo install-update --version",
   "atuin --version",
@@ -34,6 +35,7 @@ const COMMANDS = [
   "npm --version",
   "deno --version",
   "nvim --version",
+  "tree-sitter --version",
   "opencode --version",
   "hup --help",
 ];
