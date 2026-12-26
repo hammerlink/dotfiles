@@ -1,10 +1,17 @@
-import { REPO_ROOT } from "../core.ts";
 import { crates } from "../cargo.ts";
 import { desktop } from "../desktop.ts";
 import { packages } from "../packages.ts";
-
-const HOME = "/home/tester";
-const REPO = `${HOME}/dotfiles`;
+import {
+  dockerExec,
+  expectOk,
+  HOME,
+  prepareContainer,
+  removeContainer,
+  REPO,
+  type Result,
+  run,
+  startContainer,
+} from "./container.ts";
 
 const COMMANDS = [
   "python3 --version",
@@ -31,39 +38,6 @@ const COMMANDS = [
   "hup --help",
 ];
 
-const BOOTSTRAP = `
-  set -e
-  export DEBIAN_FRONTEND=noninteractive
-  if command -v pacman >/dev/null; then
-    pacman -Syu --noconfirm --needed sudo curl git
-  else
-    apt-get update -qq
-    apt-get install -y -qq sudo curl git ca-certificates
-  fi
-  useradd -m -s /bin/bash tester
-  echo "tester ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/tester
-  mv /dotfiles ${REPO}
-  chown -R tester: ${REPO}
-`;
-
-type Result = { code: number; output: string };
-
-async function run(cmd: string, args: string[]): Promise<Result> {
-  const { code, stdout, stderr } = await new Deno.Command(cmd, {
-    args,
-    stdin: "null",
-  }).output();
-  const decoder = new TextDecoder();
-  return { code, output: decoder.decode(stdout) + decoder.decode(stderr) };
-}
-
-function expectOk({ code, output }: Result): string {
-  if (code !== 0) {
-    throw new Error(`exit code ${code}\n${output.slice(-3000)}`);
-  }
-  return output;
-}
-
 type Container = {
   asUser: (script: string) => Promise<Result>;
   inFish: (command: string) => Promise<Result>;
@@ -78,58 +52,30 @@ function testInContainer(
   fn: (c: Container) => Promise<void>,
 ): void {
   Deno.test(name, async (t) => {
-    const id = expectOk(
-      await run("docker", [
-        ...["run", "-d", "--rm", "--init", "--pull", "always", "--quiet"],
-        // test the public version, also on the home network
-        "--add-host=forgejo.hammernet:127.0.0.1",
-        // expires on its own if the test run is interrupted
-        ...[image, "sleep", "3600"],
-      ]),
-    ).trim();
+    // expires on its own if the test run is interrupted
+    const id = await startContainer(image, 3600);
 
     const asUser = (script: string) =>
-      run("docker", [
-        ...["exec", "-u", "tester", "-w", HOME],
-        ...["-e", `HOME=${HOME}`, "-e", "USER=tester", id],
-        ...["bash", "-lc", script],
-      ]);
+      run("docker", dockerExec(id, ["bash", "-lc", script]));
     const inFish = (command: string) =>
-      run("docker", [
-        ...["exec", "-u", "tester", "-w", HOME, id],
-        ...["env", "-i", `HOME=${HOME}`, "USER=tester", "TERM=xterm"],
-        ...["PATH=/usr/local/bin:/usr/bin:/bin", "fish", "-lic", command],
-      ]);
+      run(
+        "docker",
+        dockerExec(id, [
+          ...["env", "-i", `HOME=${HOME}`, "USER=tester", "TERM=xterm"],
+          ...["PATH=/usr/local/bin:/usr/bin:/bin", "fish", "-lic", command],
+        ]),
+      );
     const check = (name: string, fn: () => Promise<unknown>) =>
       t.step(name, async () => void await fn());
     const checkUser = (name: string, script: string) =>
       check(name, async () => expectOk(await asUser(script)));
 
     try {
-      await check("prepare container", async () => {
-        expectOk(
-          await run("bash", [
-            "-c",
-            `set -o pipefail; cd "$1"; git ls-files -co --exclude-standard -z |
-             tar --null --ignore-failed-read -T - -cf - |
-             docker exec -i "$2" sh -c 'mkdir /dotfiles && tar xf - -C /dotfiles'`,
-            "_",
-            REPO_ROOT,
-            id,
-          ]),
-        );
-        expectOk(await run("docker", ["exec", id, "bash", "-c", BOOTSTRAP]));
-        expectOk(
-          await asUser(
-            `cd ${REPO} && git init -q && git add -A &&
-             git -c user.name=t -c user.email=t@t commit -qm test`,
-          ),
-        );
-      });
+      await check("prepare container", () => prepareContainer(id));
 
       await fn({ asUser, inFish, check, checkUser });
     } finally {
-      await run("docker", ["rm", "-f", id]);
+      await removeContainer(id);
     }
   });
 }

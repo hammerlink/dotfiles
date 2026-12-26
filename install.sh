@@ -22,7 +22,8 @@ if ! command -v deno >/dev/null 2>&1; then
     fi
   fi
   echo "==> Installing Deno"
-  curl -fsSL https://deno.land/install.sh | sh
+  # CI skips its question about PATH, which the fish config already sets
+  curl -fsSL https://deno.land/install.sh | CI=1 sh
 fi
 
 if command -v hup >/dev/null 2>&1; then

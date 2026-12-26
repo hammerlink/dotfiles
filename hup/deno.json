@@ -14,6 +14,10 @@
     "test:all": {
       "description": "Same as test, plus Ubuntu 22.04",
       "command": "deno test --allow-all --parallel --ignore=tests/quick"
+    },
+    "try": {
+      "description": "Log in to a fresh install in Docker, deleted on exit (--arch for Arch)",
+      "command": "deno run --allow-all tests/try.ts"
     }
   },
   "lint": { "rules": { "exclude": ["no-import-prefix"] } },
