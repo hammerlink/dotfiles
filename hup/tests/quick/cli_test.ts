@@ -168,6 +168,28 @@ Deno.test("a private file with setups still loads", () =>
     });
   }));
 
+Deno.test("a private profile works, and stays when it is missing", () =>
+  sandbox(async ({ hup, ran, repo, configPath }) => {
+    const file = join(repo, "private", "hup.ts");
+    await Deno.writeTextFile(
+      file,
+      PRIVATE + `
+export const profiles = ["home", "ide"].map((name) => (
+  { name, description: "", items: ["off"], preselected: () => true }
+));`,
+    );
+    await Deno.writeTextFile(configPath, '{ "profiles": [] }');
+    const { code, output } = await hup("enable", "home");
+    assertEquals(code, 0, output);
+    assertStringIncludes(output, "private profile ignored, name taken: ide");
+    assertEquals(ran(), ["off"]);
+
+    await Deno.remove(file);
+    assertEquals((await hup("config", "--yes")).code, 0);
+    const config = JSON.parse(await Deno.readTextFile(configPath));
+    assertEquals(config.profiles, ["home"]);
+  }));
+
 Deno.test("a broken config is reported and left untouched", () =>
   sandbox(async ({ hup, ran, configPath }) => {
     const broken = '{ "enabled": ["on", }';

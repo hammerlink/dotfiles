@@ -1,5 +1,6 @@
 import { join, toFileUrl } from "@std/path";
 import { exists, type Item, REPO_ROOT } from "./core.ts";
+import type { Profile } from "./profiles.ts";
 import { git, gitError } from "./pull.ts";
 
 // only resolves on the home network
@@ -32,9 +33,13 @@ export async function syncPrivate(): Promise<void> {
   );
 }
 
-export async function loadPrivate(): Promise<Item[]> {
+export async function loadPrivate(): Promise<
+  { items: Item[]; profiles: Profile[] }
+> {
   const file = join(PRIVATE_DIR, "hup.ts");
-  if (!(await exists(file))) return [];
-  const { items, setups = [] } = await import(toFileUrl(file).href);
-  return items ?? setups;
+  if (!(await exists(file))) return { items: [], profiles: [] };
+  const { items, setups = [], profiles = [] } = await import(
+    toFileUrl(file).href
+  );
+  return { items: items ?? setups, profiles };
 }

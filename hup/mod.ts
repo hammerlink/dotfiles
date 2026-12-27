@@ -66,8 +66,16 @@ async function loadItems(): Promise<Item[]> {
     ...claude,
     ...setups,
   ];
+  const loaded = await loadPrivate();
+  for (const profile of loaded.profiles) {
+    if ([...items, ...profiles].some((i) => i.name === profile.name)) {
+      console.warn(
+        `warning: private profile ignored, name taken: ${profile.name}`,
+      );
+    } else profiles.push(profile);
+  }
   const extra: Item[] = [];
-  for (const item of await loadPrivate()) {
+  for (const item of loaded.items) {
     const taken = [...items, ...extra, ...profiles].some((i) =>
       i.name === item.name
     ) ||
@@ -92,6 +100,10 @@ async function selectItems(items: Item[], current?: Config): Promise<Config> {
         label: label(p),
         selected: current ? current.profiles.includes(p.name) : p.preselected(),
       })),
+    ),
+    // private profiles can be missing right now
+    ...(current?.profiles ?? []).filter((n) =>
+      !profiles.some((p) => p.name === n)
     ),
   ];
   const draft = { enabled: [], disabled: [], ...current, profiles: chosen };
