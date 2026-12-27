@@ -10,12 +10,15 @@ import {
   helpers,
   isEnabled,
   loadConfig,
+  privateProfiles,
   saveConfig,
   selectable,
   toggle,
   unknownNames,
 } from "./config.ts";
 import {
+  $,
+  ASSUME_YES,
   DOTFILES_CONFIG,
   errorMessage,
   HOME,
@@ -72,7 +75,7 @@ async function loadItems(): Promise<Item[]> {
       console.warn(
         `warning: private profile ignored, name taken: ${profile.name}`,
       );
-    } else profiles.push(profile);
+    } else profiles.push({ ...profile, private: true });
   }
   const extra: Item[] = [];
   for (const item of loaded.items) {
@@ -98,7 +101,9 @@ async function selectItems(items: Item[], current?: Config): Promise<Config> {
       profiles.map((p) => ({
         name: p.name,
         label: label(p),
-        selected: current ? current.profiles.includes(p.name) : p.preselected(),
+        selected: current
+          ? current.profiles.includes(p.name)
+          : p.preselected() && !(ASSUME_YES && p.private),
       })),
     ),
     // private profiles can be missing right now
@@ -115,7 +120,13 @@ async function selectItems(items: Item[], current?: Config): Promise<Config> {
       selected: isEnabled(i, draft),
     })),
   );
-  const config = configFrom(chosen, on, items, current);
+  const declined = ASSUME_YES
+    ? []
+    : privateProfiles().filter((n) => !chosen.includes(n));
+  const config = configFrom(chosen, on, items, {
+    ...draft,
+    disabled: [...draft.disabled, ...declined],
+  });
   await saveConfig(config);
   console.log(`Saved config to ${CONFIG_PATH}`);
   return config;
@@ -128,6 +139,21 @@ async function run(selected: Item[], all: Item[]): Promise<never> {
   Deno.exit(0);
 }
 
+async function askNewProfiles(items: Item[], config: Config): Promise<Config> {
+  for (const profile of profiles.filter((p) => p.private)) {
+    const { name } = profile;
+    if ([...config.profiles, ...config.disabled].includes(name)) continue;
+    // without someone to answer, the question stays open
+    if (ASSUME_YES || !Deno.stdin.isTerminal()) continue;
+    const turnOn = await $.confirm({
+      message: `New profile found: ${label(profile)}. Turn it on?`,
+      default: profile.preselected(),
+    });
+    config = toggle([name], turnOn, items, config);
+  }
+  return config;
+}
+
 async function sync(): Promise<void> {
   await pullAndRestart(REPO_ROOT);
   let config = await loadConfig();
@@ -136,6 +162,7 @@ async function sync(): Promise<void> {
   const items = await loadItems();
 
   if (config) {
+    config = await askNewProfiles(items, config);
     // also rewrites the old format
     await saveConfig(config);
     for (const name of unknownNames(items, config)) {

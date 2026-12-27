@@ -11,6 +11,7 @@ export type Config = {
   profiles: string[];
   /** exceptions to the chosen profiles */
   enabled: string[];
+  /** also holds private profiles that were turned down */
   disabled: string[];
 };
 
@@ -129,7 +130,7 @@ export function configFrom(
     ],
     disabled: [
       ...names.filter((n) => !on.has(n) && inProfile.has(n)),
-      ...missing(current?.disabled),
+      ...new Set(missing(current?.disabled).filter((n) => !chosen.includes(n))),
     ],
   };
 }
@@ -152,7 +153,17 @@ export function toggle(
     if (turnOn) on.add(name);
     else on.delete(name);
   }
-  return configFrom(chosen, on, items, current);
+  const declined = turnOn ? [] : privateProfiles(names);
+  return configFrom(chosen, on, items, {
+    ...current,
+    disabled: [...current.disabled, ...declined],
+  });
+}
+
+/** Names of the private profiles, optionally only those in `names`. */
+export function privateProfiles(names?: string[]): string[] {
+  return profiles.filter((p) => p.private).map((p) => p.name)
+    .filter((n) => !names || names.includes(n));
 }
 
 export function unknownNames(items: Item[], config: Config): string[] {

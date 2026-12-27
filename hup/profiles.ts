@@ -3,6 +3,8 @@ export type Profile = {
   description: string;
   items: string[];
   preselected: () => boolean;
+  /** from the private repo; hup asks once whether to turn it on */
+  private?: boolean;
 };
 
 function hasDesktop(): boolean {

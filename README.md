@@ -89,7 +89,8 @@ stops managing it, but does not uninstall it.
 
 `private/` is ignored here and can hold a separate private repo. If present,
 `hup` adds the `items` and `profiles` from `private/hup.ts` and fish loads
-`private/env.fish`. Everything works without it.
+`private/env.fish`. Everything works without it. `hup` asks once whether to turn
+on a private profile, also when the repo only shows up later.
 
 `hup` clones and updates it by itself from the home network, checked against the
 home CA in `certs/`. Elsewhere it prints a warning and carries on.

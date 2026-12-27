@@ -190,6 +190,50 @@ export const profiles = ["home", "ide"].map((name) => (
     assertEquals(config.profiles, ["home"]);
   }));
 
+Deno.test("--yes leaves private profiles alone, and disable is remembered", () =>
+  sandbox(async ({ hup, ran, repo, configPath }) => {
+    await Deno.writeTextFile(
+      join(repo, "private", "hup.ts"),
+      PRIVATE + `
+export const profiles = [
+  { name: "home", description: "", items: ["off"], preselected: () => true },
+];`,
+    );
+    const config = async () => JSON.parse(await Deno.readTextFile(configPath));
+    await Deno.writeTextFile(configPath, '{ "profiles": [] }');
+    for (const args of [[], ["--yes"], ["config", "--yes"]]) {
+      assertEquals((await hup(...args)).code, 0);
+      assertEquals(await config(), { profiles: [], enabled: [], disabled: [] });
+    }
+    assertEquals(ran(), []);
+
+    await Deno.remove(configPath);
+    await hup("config", "--yes");
+    const fresh = await config();
+    assertEquals(
+      [...fresh.profiles, ...fresh.disabled].includes("home"),
+      false,
+    );
+    await Deno.writeTextFile(configPath, '{ "profiles": [] }');
+
+    assertEquals((await hup("disable", "home")).code, 0);
+    for (const args of [["--yes"], ["config", "--yes"]]) {
+      assertEquals((await hup(...args)).code, 0);
+      assertEquals(await config(), {
+        profiles: [],
+        enabled: [],
+        disabled: ["home"],
+      });
+    }
+
+    assertEquals((await hup("enable", "home")).code, 0);
+    assertEquals(await config(), {
+      profiles: ["home"],
+      enabled: [],
+      disabled: [],
+    });
+  }));
+
 Deno.test("a broken config is reported and left untouched", () =>
   sandbox(async ({ hup, ran, configPath }) => {
     const broken = '{ "enabled": ["on", }';
