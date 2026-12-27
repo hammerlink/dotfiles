@@ -234,6 +234,30 @@ export const profiles = [
     });
   }));
 
+Deno.test("a private clone moves to the current address, once", () =>
+  sandbox(async ({ hup, repo, git }) => {
+    const dir = join(repo, "private");
+    const path = "/hendrik/dotfiles-private.git";
+    const old = `ssh://git@old-name:2222${path}`;
+    await git(dir, "init", "-q");
+    await git(dir, "remote", "add", "origin", old);
+    const config = () => Deno.readTextFile(join(dir, ".git", "config"));
+
+    assertStringIncludes((await hup()).output, "Private settings now come");
+    const moved = await config();
+    assertStringIncludes(moved, `\turl = https://forgejo.hammernet${path}`);
+    assertStringIncludes(moved, `pushurl = ${old}`);
+    assertStringIncludes(moved, "sslCAInfo = ");
+
+    await hup();
+    assertEquals(await config(), moved);
+
+    const other = `ssh://git@old-name:2222/someone/else.git`;
+    await git(dir, "remote", "set-url", "origin", other);
+    await hup();
+    assertStringIncludes(await config(), `\turl = ${other}`);
+  }));
+
 Deno.test("a broken config is reported and left untouched", () =>
   sandbox(async ({ hup, ran, configPath }) => {
     const broken = '{ "enabled": ["on", }';
